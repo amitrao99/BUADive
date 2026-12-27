@@ -10,5 +10,5 @@ workspace = true
 
 [dependencies]
 deskhand-core.workspace = true
-thiserror.workspace = true
+serde.workspace = true
 zbus = "5.19"

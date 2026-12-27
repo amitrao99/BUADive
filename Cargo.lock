@@ -198,8 +198,10 @@ dependencies = [
  "deskhand-core",
  "deskhand-desktop",
  "deskhand-planner",
+ "rustix",
  "serde",
  "serde_json",
+ "signal-hook",
  "thiserror",
  "toml",
 ]
@@ -209,7 +211,6 @@ name = "deskhand-core"
 version = "0.1.0"
 dependencies = [
  "serde",
- "serde_json",
  "thiserror",
 ]
 
@@ -218,7 +219,7 @@ name = "deskhand-desktop"
 version = "0.1.0"
 dependencies = [
  "deskhand-core",
- "thiserror",
+ "serde",
  "zbus",
 ]
 
@@ -594,6 +595,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9c187e0a369471c550af028cba56d4f4fa2a489ad28151ae95a4d340a2a8b782"
 dependencies = [
  "serde_core",
+]
+
+[[package]]
+name = "signal-hook"
+version = "0.3.18"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d881a16cf4426aa584979d30bd82cb33429027e42122b169753d6ef1085ed6e2"
+dependencies = [
+ "libc",
+ "signal-hook-registry",
 ]
 
 [[package]]
