@@ -11,6 +11,44 @@ mod tokens;
 
 pub(crate) const MARK: &str = "[redacted]";
 const MARK_CHARS: [char; 10] = ['[', 'r', 'e', 'd', 'a', 'c', 't', 'e', 'd', ']'];
+/// "Password" in the languages of common desktops, lower case and without spaces.
+/// Shared by both places that look for it, so that they cannot drift apart.
+const PASSWORD_WORDS: &[&str] = &[
+    "password",
+    "passwd",
+    "passphrase",
+    "passcode",
+    "passwort",
+    "kennwort",
+    "motdepasse",
+    "contraseña",
+    "contrasena",
+    "senha",
+    "palavrapasse",
+    "parola",
+    "wachtwoord",
+    "hasło",
+    "heslo",
+    "lösenord",
+    "passord",
+    "adgangskode",
+    "salasana",
+    "jelszó",
+    "şifre",
+    "mậtkhẩu",
+    "katasandi",
+    "κωδικόςπρόσβασης",
+    "пароль",
+    "סיסמה",
+    "كلمةالمرور",
+    "密码",
+    "密碼",
+    "口令",
+    "パスワード",
+    "暗証番号",
+    "비밀번호",
+    "암호",
+];
 /// One pass nearly always suffices. Text that keeps changing is dropped whole.
 const MAX_PASSES: usize = 4;
 
@@ -58,19 +96,15 @@ pub(crate) fn redact_element(element: &Element) -> Element {
 
 fn names_a_secret(label: &str) -> bool {
     const NAMES: &[&str] = &[
-        "password",
-        "passwd",
-        "passphrase",
-        "passwort",
-        "kennwort",
-        "contraseña",
-        "motdepasse",
         "apikey",
         "apitoken",
         "accesstoken",
         "secretkey",
         "clientsecret",
         "privatekey",
+        "seedphrase",
+        "recoveryphrase",
+        "recoverycode",
         "cvv",
         "cvc",
         "pincode",
@@ -80,7 +114,11 @@ fn names_a_secret(label: &str) -> bool {
         .filter(|c| c.is_alphanumeric())
         .flat_map(char::to_lowercase)
         .collect();
-    squashed == "pin" || NAMES.iter().any(|name| squashed.contains(name))
+    squashed == "pin"
+        || PASSWORD_WORDS
+            .iter()
+            .chain(NAMES)
+            .any(|name| squashed.contains(name))
 }
 
 /// `None` when there is nothing left to remove.

@@ -780,3 +780,36 @@ fn nothing_outside_the_table_is_ever_allowed() {
         }
     }
 }
+
+#[test]
+fn more_terminals_interpreters_and_authenticators_are_refused() {
+    for exe in [
+        "/usr/bin/putty",
+        "/usr/bin/zutty",
+        "/usr/bin/octave-gui",
+        "/opt/yubico-authenticator/authenticator-helper",
+        "/usr/bin/yubico-authenticator",
+        "/usr/bin/keysmith",
+    ] {
+        assert!(
+            Policy::forbidden_reason(&PathBuf::from(exe)).is_some(),
+            "{exe}"
+        );
+    }
+}
+
+/// `&` is a mnemonic in "De&lete" but separates words in "Save&delete".
+#[test]
+fn a_label_joined_with_an_ampersand_is_still_consequential() {
+    for label in [
+        "Save&delete",
+        "Download&install",
+        "copy&send",
+        "De&lete",
+        "De&lete_all",
+        "copy_&send",
+    ] {
+        let decision = pressing(&[], element(label));
+        assert_eq!(remembers(&decision), Some(false), "{label:?}");
+    }
+}

@@ -11,4 +11,4 @@ workspace = true
 [dependencies]
 deskhand-core.workspace = true
 serde.workspace = true
-zbus = "5.19"
+zbus = "6.9"

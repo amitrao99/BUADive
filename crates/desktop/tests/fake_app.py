@@ -20,7 +20,7 @@ from gi.repository import Gio, GLib  # noqa: E402
 ROOT = "/org/a11y/atspi/accessible/root"
 
 APPLICATION, FRAME, CHECK_BOX, LABEL, PASSWORD_TEXT, PUSH_BUTTON = 75, 23, 7, 29, 40, 43
-FILLER, PANEL, ENTRY, TERMINAL = 20, 39, 79, 60
+FILLER, PANEL, ENTRY, TERMINAL, COMBO_BOX = 20, 39, 79, 60, 11
 
 CHECKED, EDITABLE, ENABLED, SENSITIVE, SHOWING, VISIBLE = 4, 7, 8, 24, 25, 30
 LABELLED_BY = 2
@@ -100,6 +100,8 @@ def build():
             ("/caption", node(LABEL, "Caption from relation")),
             ("/labelled", node(PUSH_BUTTON, "", actions=["click"],
                                relations=[(LABELLED_BY, [(None, "/caption")])])),
+            ("/recipient", node(COMBO_BOX, "Recipient", text="Alice",
+                                actions=["Press"])),
             # Longer than a value can show, and longer than is checked at all.
             ("/long_field", entry("Long field", "z" * 3000)),
             ("/vast_field", entry("Vast field", "v" * 200_000)),
@@ -310,6 +312,8 @@ for line in sys.stdin:
     elif command == "edit_end":
         # Same length, and the same in the part a value shows.
         nodes["/long_field"]["text"] = "z" * 2999 + "!"
+    elif command == "switch_recipient":
+        nodes["/recipient"]["text"] = "Mallory"
     elif command == "tick":
         nodes["/check"]["states"] |= {CHECKED}
     print("ok", flush=True)

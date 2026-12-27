@@ -33,7 +33,8 @@ on Wayland or X11.
 4. **Secrets are never read.** Password roles have no value, cannot be written, and
    token-like or card-like strings are redacted before leaving `core`.
 5. **What was approved is what runs.** The desktop re-reads owner, role, label, enabled
-   and showing state immediately before acting; any difference is `Stale`.
+   and showing state immediately before acting; any difference is `Stale`. So is a
+   change of value where the approval showed it, or where writing would replace it.
 6. **Approval cannot be forged.** It is typed into Deskhand's own terminal, which the
    agent can neither see nor control. Pending input is discarded before each question.
    No terminal means no approval.

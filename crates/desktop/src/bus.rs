@@ -7,10 +7,9 @@ use std::time::{Duration, Instant};
 
 use deskhand_core::DesktopError;
 use serde::Serialize;
-use zbus::blocking::Connection;
-use zbus::blocking::connection::Builder;
+use zbus::connection::Builder;
 use zbus::message::Message;
-use zbus::zvariant::{DynamicType, OwnedObjectPath, OwnedValue, Value};
+use zbus::{Connection, DBusError, DynamicType, OwnedObjectPath, OwnedVariant, Variant, block_on};
 
 use crate::map::States;
 
@@ -62,16 +61,17 @@ impl From<zbus::Error> for CallError {
             zbus::Error::InputOutput(e) => {
                 CallError::Failed(format!("bus connection: {}", e.kind()))
             }
+            zbus::Error::Connection(e, _) => {
+                CallError::Failed(format!("bus connection: {}", e.kind()))
+            }
+            // Only the name: the description is free text from the peer.
             zbus::Error::MethodError(name, _, _) => CallError::Failed(name.to_string()),
-            zbus::Error::Variant(_) => CallError::Failed("unexpected reply type".into()),
+            zbus::Error::FDO(e) => CallError::Failed(e.name().to_string()),
+            zbus::Error::IncorrectType | zbus::Error::SignatureMismatch(..) => {
+                CallError::Failed("unexpected reply type".into())
+            }
             _ => CallError::Failed("D-Bus call failed".into()),
         }
-    }
-}
-
-impl From<zbus::zvariant::Error> for CallError {
-    fn from(_: zbus::zvariant::Error) -> Self {
-        CallError::Failed("unexpected reply type".into())
     }
 }
 
@@ -90,36 +90,36 @@ fn unavailable(what: &str) -> impl FnOnce(zbus::Error) -> DesktopError + '_ {
 }
 
 fn session() -> Result<Connection, DesktopError> {
-    Builder::session()
-        .map(|b| b.method_timeout(SESSION_TIMEOUT))
-        .and_then(Builder::build)
+    block_on(Builder::session().method_timeout(SESSION_TIMEOUT).build())
         .map_err(unavailable("cannot connect to the session bus"))
 }
 
 /// Sets `org.a11y.Status.IsEnabled` on the session bus.
 pub(crate) fn set_accessibility_enabled() -> Result<(), DesktopError> {
-    session()?
-        .call_method(
-            Some("org.a11y.Bus"),
-            "/org/a11y/bus",
-            Some(PROPERTIES),
-            "Set",
-            &("org.a11y.Status", "IsEnabled", Value::from(true)),
-        )
+    let session = session()?;
+    let body = ("org.a11y.Status", "IsEnabled", Variant::from(true));
+    let call = session.call_method(
+        Some("org.a11y.Bus"),
+        "/org/a11y/bus",
+        Some(PROPERTIES),
+        "Set",
+        &body,
+    );
+    block_on(call)
         .map(drop)
         .map_err(unavailable("cannot enable accessibility"))
 }
 
 fn accessibility_address() -> Result<String, DesktopError> {
-    let reply = session()?
-        .call_method(
-            Some("org.a11y.Bus"),
-            "/org/a11y/bus",
-            Some("org.a11y.Bus"),
-            "GetAddress",
-            &(),
-        )
-        .map_err(unavailable("cannot ask for the accessibility bus"))?;
+    let session = session()?;
+    let call = session.call_method(
+        Some("org.a11y.Bus"),
+        "/org/a11y/bus",
+        Some("org.a11y.Bus"),
+        "GetAddress",
+        &(),
+    );
+    let reply = block_on(call).map_err(unavailable("cannot ask for the accessibility bus"))?;
     let address: String = reply
         .body()
         .deserialize()
@@ -143,10 +143,11 @@ pub(crate) struct Bus {
 impl Bus {
     pub fn connect() -> Result<Self, DesktopError> {
         let address = accessibility_address()?;
-        let connection = Builder::address(address.as_str())
-            .map(|b| b.method_timeout(CALL_TIMEOUT))
-            .and_then(Builder::build)
-            .map_err(unavailable("cannot connect to the accessibility bus"))?;
+        let connecting = Builder::address(address.as_str())
+            .method_timeout(CALL_TIMEOUT)
+            .build();
+        let connection =
+            block_on(connecting).map_err(unavailable("cannot connect to the accessibility bus"))?;
         let bus = Self {
             connection,
             deadline: Cell::new(None),
@@ -190,9 +191,10 @@ impl Bus {
         if self.deadline.get().is_some_and(|d| Instant::now() >= d) {
             return Err(CallError::Timeout);
         }
-        let reply =
+        let call =
             self.connection
-                .call_method(Some(destination), path, Some(interface), member, body)?;
+                .call_method(Some(destination), path, Some(interface), member, body);
+        let reply = block_on(call)?;
         // For a unique name, the daemon-stamped sender must be that very peer.
         if destination.starts_with(':')
             && reply.header().sender().map(|s| s.as_str()) != Some(destination)
@@ -215,7 +217,12 @@ impl Bus {
         self.call(obj.bus_name, obj.path, interface, member, body)
     }
 
-    fn property(&self, obj: Obj<'_>, interface: &str, name: &str) -> Result<OwnedValue, CallError> {
+    fn property(
+        &self,
+        obj: Obj<'_>,
+        interface: &str,
+        name: &str,
+    ) -> Result<OwnedVariant, CallError> {
         let reply = self.on(obj, PROPERTIES, "Get", &(interface, name))?;
         Ok(reply.body().deserialize()?)
     }

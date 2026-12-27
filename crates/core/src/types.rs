@@ -89,6 +89,19 @@ pub struct Element {
     pub handle: Handle,
 }
 
+impl Element {
+    /// Whether the value is part of what the user approves when `verb` is used:
+    /// it tells an unlabelled control apart, or says what pressing would act on.
+    /// Then it is shown in the approval and must still hold when the action runs.
+    /// It is not for a labelled control being stepped up or down, whose value
+    /// changes with every step.
+    pub fn approval_covers_value(&self, verb: Verb) -> bool {
+        let stepped = matches!(verb, Verb::Increase | Verb::Decrease);
+        let telling = matches!(self.role, Role::Slider | Role::ComboBox | Role::Other);
+        self.label.is_empty() || (telling && !stepped)
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Snapshot {
     pub elements: Vec<Element>,

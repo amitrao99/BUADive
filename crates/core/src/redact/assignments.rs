@@ -1,17 +1,11 @@
 //! Secrets recognisable by what stands next to them: `password: x` and
 //! `scheme://user:password@host`.
 
-use super::{Span, char_before, matches_at, run_end};
+use super::{PASSWORD_WORDS, Span, char_before, matches_at, run_end};
 
-/// A key whose squashed form ends in one of these names a secret.
+/// Besides [`PASSWORD_WORDS`], a key whose squashed form ends in one of these
+/// names a secret.
 const KEY_ENDINGS: &[&str] = &[
-    "password",
-    "passwd",
-    "passphrase",
-    "passwort",
-    "kennwort",
-    "contraseña",
-    "motdepasse",
     "secret",
     "secretkey",
     "secretaccesskey",
@@ -26,7 +20,17 @@ const KEY_ENDINGS: &[&str] = &[
     "securitycode",
     "verificationcode",
     "recoverycode",
+    "recoveryphrase",
+    "seedphrase",
     "onetimecode",
+];
+/// Keys whose value is the rest of the line, because it may contain spaces.
+const WHOLE_LINE_ENDINGS: &[&str] = &[
+    "authorization",
+    "passphrase",
+    "recoverycode",
+    "recoveryphrase",
+    "seedphrase",
 ];
 /// Too short to match inside longer words.
 const SHORT_KEYS: &[&str] = &["pwd", "pin", "cvv", "cvc", "otp"];
@@ -41,11 +45,25 @@ struct Key {
     in_query: bool,
 }
 
+/// Spaces that may stand around a separator. French puts a no-break space before
+/// a colon.
+fn is_gap(c: char) -> bool {
+    matches!(
+        c,
+        ' ' | '\t' | '\u{a0}' | '\u{2009}' | '\u{202f}' | '\u{3000}'
+    )
+}
+
+/// Including the full-width forms used in Chinese and Japanese text.
+fn is_separator(c: char) -> bool {
+    matches!(c, ':' | '=' | '：' | '＝')
+}
+
 /// Values of `key: value` and `key=value` where the key names a secret.
 pub(super) fn key_values(text: &[char], spans: &mut Vec<Span>) {
     let mut at = 0;
     while at < text.len() {
-        if matches!(text.get(at), Some(':' | '='))
+        if text.get(at).copied().is_some_and(is_separator)
             && let Some(key) = secret_key(text, at)
             && let Some(span) = value_after(text, at, &key)
         {
@@ -61,7 +79,9 @@ pub(super) fn key_values(text: &[char], spans: &mut Vec<Span>) {
 fn secret_key(text: &[char], separator: usize) -> Option<Key> {
     let mut end = separator;
     let floor = separator.saturating_sub(PADDING_REACH);
-    while end > floor && matches!(char_before(text, end), Some(' ' | '\t' | '"' | '\'')) {
+    while end > floor
+        && char_before(text, end).is_some_and(|c| is_gap(c) || matches!(c, '"' | '\''))
+    {
         end -= 1;
     }
     let reach = text.get(end.saturating_sub(KEY_REACH)..end)?;
@@ -70,7 +90,7 @@ fn secret_key(text: &[char], separator: usize) -> Option<Key> {
     // `API key`, `api_key` and `apiKey` all read "apikey".
     let squashed: String = line
         .iter()
-        .filter(|&&c| !matches!(c, ' ' | '_' | '-' | '.'))
+        .filter(|&&c| !is_gap(c) && !matches!(c, '_' | '-' | '.'))
         .flat_map(|c| c.to_lowercase())
         .collect();
     let word: String = line
@@ -79,8 +99,9 @@ fn secret_key(text: &[char], separator: usize) -> Option<Key> {
         .iter()
         .flat_map(|c| c.to_lowercase())
         .collect();
+    let ends_in = |list: &[&str]| list.iter().any(|k| squashed.ends_with(k));
     let named =
-        KEY_ENDINGS.iter().any(|k| squashed.ends_with(k)) || SHORT_KEYS.contains(&word.as_str());
+        ends_in(PASSWORD_WORDS) || ends_in(KEY_ENDINGS) || SHORT_KEYS.contains(&word.as_str());
     if !named {
         return None;
     }
@@ -91,14 +112,14 @@ fn secret_key(text: &[char], separator: usize) -> Option<Key> {
         .take_while(|&&c| c.is_alphanumeric() || matches!(c, '_' | '-' | '.'))
         .count();
     Some(Key {
-        whole_line: squashed.ends_with("authorization"),
+        whole_line: ends_in(WHOLE_LINE_ENDINGS),
         in_query: matches!(char_before(text, end - identifier), Some('?' | '&')),
     })
 }
 
 fn value_after(text: &[char], separator: usize, key: &Key) -> Option<Span> {
-    let from = run_end(text, separator + 1, |c| matches!(c, '=' | ':' | '>'));
-    let from = run_end(text, from, |c| matches!(c, ' ' | '\t' | '\u{a0}'));
+    let from = run_end(text, separator + 1, |c| is_separator(c) || c == '>');
+    let from = run_end(text, from, is_gap);
     let first = *text.get(from)?;
     let (start, end) = if matches!(first, '"' | '\'' | '`') {
         let start = from + 1;

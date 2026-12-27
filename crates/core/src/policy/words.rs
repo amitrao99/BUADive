@@ -154,18 +154,19 @@ fn fold(c: char) -> impl Iterator<Item = char> {
         .map(strip_accent)
 }
 
-/// Splits a label into folded words. `&` marks a mnemonic and, like invisible
-/// characters, does not separate letters. `_` does so only if `underscore_joins`.
-fn words(label: &str, underscore_joins: bool) -> Vec<String> {
+/// `&` and `_` may mark a mnemonic inside a word or stand between two words, and
+/// a label does not say which. So it is read in every way.
+const READINGS: [&[char]; 4] = [&[], &['&'], &['_'], &['&', '_']];
+
+/// Splits a label into folded words. The `joiners` do not separate letters, and
+/// neither do invisible characters.
+fn words(label: &str, joiners: &[char]) -> Vec<String> {
     let mut words = Vec::new();
     let mut current = String::new();
     let mut after_lowercase = false;
     for c in label.chars() {
         let blank = c.is_whitespace() || c == '\u{2800}';
-        let ignored = c == '&'
-            || (c == '_' && underscore_joins)
-            || is_combining_mark(c)
-            || (is_hidden(c) && !blank);
+        let ignored = joiners.contains(&c) || is_combining_mark(c) || (is_hidden(c) && !blank);
         if ignored {
             continue;
         }
@@ -220,8 +221,8 @@ fn any_phrase_in(words: &[String], set: &HashSet<String>) -> bool {
 pub(super) fn is_consequential(label: &str) -> bool {
     let visible: String = label.chars().filter(|&c| !is_hidden(c)).collect();
     CONSEQUENTIAL_UNSPACED.iter().any(|w| visible.contains(w))
-        || [false, true].into_iter().any(|underscore_joins| {
-            let split = words(label, underscore_joins);
+        || READINGS.into_iter().any(|joiners| {
+            let split = words(label, joiners);
             any_phrase_in(&split, &CONSEQUENTIAL_SET)
                 || any_phrase_in(&join_spelled_out(&split), &CONSEQUENTIAL_SET)
         })
@@ -229,7 +230,7 @@ pub(super) fn is_consequential(label: &str) -> bool {
 
 /// Whether the label is a bare "OK", "Yes", "Continue" and so on.
 pub(super) fn is_affirmation(label: &str) -> bool {
-    let split = words(label, true);
+    let split = words(label, &['&', '_']);
     AFFIRMATION_SET.contains(split.concat().as_str())
 }
 

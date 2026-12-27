@@ -51,9 +51,9 @@ impl Audience {
 
 fn words(policy: &Policy, snapshot: &Snapshot, action: &Action, audience: Audience) -> String {
     let user = audience == Audience::User;
-    let target = |id: &str| match snapshot.get(id) {
+    let target = |id: &str, verb: Verb| match snapshot.get(id) {
         Some(element) => {
-            let mut words = target_words(element, audience);
+            let mut words = target_words(element, verb, audience);
             words.push_str(&which_twin(snapshot, element));
             words
         }
@@ -61,17 +61,17 @@ fn words(policy: &Policy, snapshot: &Snapshot, action: &Action, audience: Audien
     };
     match action {
         Action::Control { element, verb } => {
-            let verb = match verb {
+            let word = match verb {
                 Verb::Press => "press",
                 Verb::ShowMenu => "open the menu of",
                 Verb::Increase => "increase",
                 Verb::Decrease => "decrease",
             };
-            format!("{verb} {}", target(element))
+            format!("{word} {}", target(element, *verb))
         }
         Action::SetText { element, text } => {
             let count = text.chars().count();
-            let target = target(element);
+            let target = target(element, Verb::Press);
             if user {
                 format!(
                     "replace the whole text of {target} with these {count} characters: {}",
@@ -136,7 +136,7 @@ fn role_name(role: Role) -> &'static str {
     }
 }
 
-fn target_words(element: &Element, audience: Audience) -> String {
+fn target_words(element: &Element, verb: Verb, audience: Audience) -> String {
     let role = role_name(element.role);
     let name = if element.label.is_empty() {
         format!("an unlabelled {role}")
@@ -154,10 +154,8 @@ fn target_words(element: &Element, audience: Audience) -> String {
             Some(false) => words.push_str(" (now not checked)"),
             None => {}
         }
-        // What an unnamed or adjustable control holds helps to tell which it is.
-        let telling = element.label.is_empty()
-            || matches!(element.role, Role::Slider | Role::ComboBox | Role::Other);
-        if let Some(value) = element.value.as_deref().filter(|_| telling) {
+        let shown = element.approval_covers_value(verb);
+        if let Some(value) = element.value.as_deref().filter(|_| shown) {
             let value = truncate_chars(value, SHOWN_VALUE_CHARS);
             words.push_str(&format!(" (now {})", quoted(&value)));
         }

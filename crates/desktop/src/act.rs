@@ -135,6 +135,9 @@ impl Actor<'_> {
         if !expected.verbs.contains(&verb) {
             return Err(unsupported("the control did not offer that action"));
         }
+        if expected.approval_covers_value(verb) && node.value != expected.value {
+            return Err(stale("its value changed"));
+        }
         let action = node
             .actions
             .iter()

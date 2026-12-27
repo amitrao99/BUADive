@@ -23,7 +23,7 @@ operated, and there is no Enter key.
 - [Claude Code](https://claude.com/claude-code), signed in with a Claude
   subscription (run `claude`, then `/login`)
 - `xdg-open` (from `xdg-utils`), for opening web addresses
-- Rust 1.88 or newer, to build
+- Rust 1.89 or newer, to build
 
 ## Build and set up
 

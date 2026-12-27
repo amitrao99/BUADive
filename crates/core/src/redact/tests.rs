@@ -328,3 +328,61 @@ fn random_input_is_handled_and_stable() {
         assert_eq!(redact(&once), once, "not stable for {text:?}");
     }
 }
+
+#[test]
+fn passwords_named_in_other_languages_are_recognised() {
+    for text in [
+        "Senha: hunter2",
+        "Пароль: hunter2",
+        "密码: hunter2",
+        "パスワード: hunter2",
+        "비밀번호: hunter2",
+        "Wachtwoord: hunter2",
+        "Hasło: hunter2",
+        "密码：hunter2",
+        "パスワード ＝ hunter2",
+        "Passcode: hunter2",
+    ] {
+        let out = redact(text);
+        assert!(!out.contains("hunter2"), "{text:?} -> {out:?}");
+    }
+}
+
+/// A "show password" toggle turns the field into an ordinary text field.
+#[test]
+fn a_visible_text_field_named_in_another_language_is_hidden() {
+    for label in [
+        "Senha",
+        "Пароль",
+        "密码",
+        "パスワード",
+        "비밀번호",
+        "Wachtwoord",
+    ] {
+        let shown = redact_element(&element(Role::Text, label, Some("hunter2")));
+        assert_eq!(shown.value.as_deref(), Some(MARK), "{label}");
+    }
+}
+
+/// French typography puts a no-break space before the colon.
+#[test]
+fn a_no_break_space_before_the_colon_does_not_hide_the_key() {
+    for text in [
+        "Mot de passe\u{a0}: hunter2",
+        "Mot de passe\u{202f}: hunter2",
+        "Password\u{a0}: hunter2",
+    ] {
+        let out = redact(text);
+        assert!(!out.contains("hunter2"), "{text:?} -> {out:?}");
+    }
+}
+
+/// A passphrase is several words.
+#[test]
+fn a_passphrase_is_hidden_to_the_end_of_its_line() {
+    let out = redact("Passphrase: correct horse battery staple");
+    assert!(!out.contains("battery"), "{out:?}");
+    assert!(!out.contains("horse"), "{out:?}");
+    let out = redact("Seed phrase: abandon ability able\nNext line stays");
+    assert_eq!(out, "Seed phrase: [redacted]\nNext line stays");
+}

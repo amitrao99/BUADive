@@ -976,3 +976,34 @@ fn applications_that_appear_late_are_waited_for_before_the_first_plan() {
     assert_eq!(world.run(), Finish::Stopped);
     assert!(world.planner.requests.is_empty());
 }
+
+#[test]
+fn an_approval_shows_a_value_exactly_when_it_must_still_hold() {
+    for (role, label, verb, shown) in [
+        (Role::ComboBox, "Recipient", Verb::Press, true),
+        (Role::Button, "", Verb::Press, true),
+        (Role::Slider, "", Verb::Increase, true),
+        (Role::Slider, "Volume", Verb::Increase, false),
+        (Role::Button, "Volume", Verb::Press, false),
+    ] {
+        let mut element = screen().elements[0].clone();
+        element.role = role;
+        element.label = label.into();
+        element.value = Some("forty two".into());
+        assert_eq!(
+            element.approval_covers_value(verb),
+            shown,
+            "{role:?} {verb:?}"
+        );
+        let action = Action::Control {
+            element: element.id.clone(),
+            verb,
+        };
+        let snapshot = Snapshot {
+            elements: vec![element],
+            truncated: false,
+        };
+        let text = describe(&policy(), &snapshot, &action);
+        assert_eq!(text.shown.contains("forty two"), shown, "{}", text.shown);
+    }
+}

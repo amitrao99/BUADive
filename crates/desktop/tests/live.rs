@@ -265,37 +265,32 @@ mod live {
     }
 
     fn accessibility_enabled(set: Option<bool>) -> bool {
-        let session = zbus::blocking::Connection::session().unwrap();
+        let session = zbus::block_on(zbus::Connection::session()).unwrap();
         let properties = |member: &str, set: Option<bool>| {
             let target = (Some("org.a11y.Bus"), "/org/a11y/bus");
             let interface = Some("org.freedesktop.DBus.Properties");
             match set {
-                Some(value) => session.call_method(
+                Some(value) => zbus::block_on(session.call_method(
                     target.0,
                     target.1,
                     interface,
                     member,
-                    &(
-                        "org.a11y.Status",
-                        "IsEnabled",
-                        zbus::zvariant::Value::from(value),
-                    ),
-                ),
-                None => session.call_method(
+                    &("org.a11y.Status", "IsEnabled", zbus::Variant::from(value)),
+                )),
+                None => zbus::block_on(session.call_method(
                     target.0,
                     target.1,
                     interface,
                     member,
                     &("org.a11y.Status", "IsEnabled"),
-                ),
+                )),
             }
             .unwrap()
         };
         if set.is_some() {
             properties("Set", set);
         }
-        let value: zbus::zvariant::OwnedValue =
-            properties("Get", None).body().deserialize().unwrap();
+        let value: zbus::OwnedVariant = properties("Get", None).body().deserialize().unwrap();
         bool::try_from(value).unwrap()
     }
 
@@ -558,6 +553,29 @@ mod live {
                 .iter()
                 .all(|c| !c.contains("SetTextContents"))
         );
+    }
+
+    #[test]
+    #[ignore = "needs a display and a private session bus: run tests/run-live.sh"]
+    fn a_value_shown_in_the_approval_must_still_hold() {
+        let _serial = live();
+        let mut fake = Fake::start(Path::new(PYTHON), "basic", &[]);
+        let mut desktop = connect(vec![allowed("fake", PYTHON)]);
+        let snapshot = snapshot_until(&mut desktop, |s| lookup(s, Role::Button, "Ping").is_some());
+        let recipient = element(&snapshot, Role::ComboBox, "Recipient");
+        assert_eq!(recipient.value.as_deref(), Some("Alice"));
+
+        assert_eq!(fake.process.command("switch_recipient"), "ok");
+        assert_stale(desktop.control(&recipient, Verb::Press), "value changed");
+        assert!(
+            fake.calls_to("/recipient")
+                .iter()
+                .all(|c| !c.contains("DoAction"))
+        );
+
+        let recipient = element(&desktop.snapshot().unwrap(), Role::ComboBox, "Recipient");
+        assert_eq!(recipient.value.as_deref(), Some("Mallory"));
+        desktop.control(&recipient, Verb::Press).unwrap();
     }
 
     #[test]
