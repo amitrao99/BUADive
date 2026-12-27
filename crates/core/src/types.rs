@@ -250,11 +250,28 @@ pub trait Audit {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "event", rename_all = "snake_case")]
 pub enum AuditEvent {
-    TaskStarted { goal: String },
-    Decision { action: String, decision: String, reasons: Vec<String> },
-    Approval { action: String, answer: String },
+    TaskStarted {
+        goal: String,
+    },
+    Decision {
+        action: String,
+        decision: String,
+        reasons: Vec<String>,
+    },
+    Approval {
+        action: String,
+        answer: String,
+    },
     /// Written before the action runs.
-    Executing { action: String },
-    Outcome { action: String, ok: bool, detail: String },
-    TaskFinished { outcome: String },
+    Executing {
+        action: String,
+    },
+    Outcome {
+        action: String,
+        ok: bool,
+        detail: String,
+    },
+    TaskFinished {
+        outcome: String,
+    },
 }
