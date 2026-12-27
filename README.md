@@ -11,7 +11,8 @@ applications. Start with something harmless, and read what it asks you.
 It works through the accessibility bus (AT-SPI), not through pixels. It names a
 control and invokes that control's own action. It takes no screenshots, sends no
 key presses or mouse movements, and reads no files or clipboard. It sees only the
-applications you list. The same design works on X11 and Wayland.
+applications you list. It works on X11 and Wayland, with
+one exception under [known limits](#known-limits).
 
 The price: it can do less. An application without accessibility support cannot be
 operated, and there is no Enter key.
@@ -57,10 +58,6 @@ max_steps = 40                       # 1 to 100
 name = "kcalc"                       # a-z, 0-9, _ and -
 exe = "/usr/bin/kcalc"               # the program itself, not a script
 auto_press = ["1", "2", "3"]         # exact labels pressed without asking
-
-[[app]]
-name = "kwrite"
-exe = "/usr/bin/kwrite"
 # args = []                          # fixed arguments used to start it
 # auto_text = false                  # true: enter text without asking
 ```
@@ -134,6 +131,12 @@ actions; typed text and your answers are recorded only by length.
 ## Known limits
 
 - Only applications with accessibility support can be operated.
+- Under Wayland, Qt 5 applications (Plasma 5 and older programs) usually stay
+  invisible if they start after the accessibility service. Qt 6 applications
+  (Plasma 6) and GTK ones are fine. Starting the Qt 5 application
+  yourself with `QT_QPA_PLATFORM=xcb` may help; that is untested.
+- Text can only be entered where the application allows it. Ordinary fields work;
+  KWrite's main editor can be read but not written.
 - No Enter key: to submit something, a button has to be pressed.
 - Flatpak and Snap applications are not supported.
 - Interpreters are forbidden, so applications written in Python and the like

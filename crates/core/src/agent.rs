@@ -24,6 +24,11 @@ use memory::{History, Identity};
 const SLICE_MS: u64 = 100;
 /// This many steps in a row without a successful action ends the task.
 const MAX_IDLE_STEPS: usize = 3;
+/// How often an empty screen is looked at again before the first plan. Running
+/// applications need a moment to appear after accessibility has started, and the
+/// model would otherwise open a second copy of them.
+const FIRST_LOOKS: usize = 6;
+const FIRST_LOOK_MS: u64 = 300;
 const NOTE_CHARS: usize = 500;
 const MESSAGE_CHARS: usize = 500;
 const ANSWER_CHARS: usize = 2_000;
@@ -199,16 +204,17 @@ impl Task<'_> {
         self.record(AuditEvent::TaskStarted { goal: goal.clone() })?;
         let mut invalid_replies = 0;
         let mut idle_steps = 0;
-        for _ in 0..self.limits.max_steps {
-            self.check_stop()?;
-            let snapshot = self.desktop.snapshot();
-            self.check_stop()?;
-            let snapshot = snapshot.map_err(|e| {
-                End::failed(format!(
-                    "the desktop could not be read: {}",
-                    printable(&e.to_string())
-                ))
-            })?;
+        for step in 0..self.limits.max_steps {
+            let mut snapshot = self.look()?;
+            if step == 0 {
+                for _ in 1..FIRST_LOOKS {
+                    if !snapshot.elements.is_empty() {
+                        break;
+                    }
+                    self.pause(FIRST_LOOK_MS)?;
+                    snapshot = self.look()?;
+                }
+            }
             let request = self.request(&goal, &snapshot);
             let reply = planner.plan(&request);
             // Planning is slow; the user may have given up meanwhile.
@@ -240,6 +246,18 @@ impl Task<'_> {
             }
         }
         Ok(End::step_limit())
+    }
+
+    fn look(&mut self) -> Result<Snapshot, End> {
+        self.check_stop()?;
+        let snapshot = self.desktop.snapshot();
+        self.check_stop()?;
+        snapshot.map_err(|e| {
+            End::failed(format!(
+                "the desktop could not be read: {}",
+                printable(&e.to_string())
+            ))
+        })
     }
 
     fn close(mut self, end: End) -> Finish {

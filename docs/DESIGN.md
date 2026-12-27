@@ -6,8 +6,8 @@ hold even when every reply is chosen by an attacker.
 
 It works through AT-SPI2, the Linux accessibility bus. It names a control and invokes
 that control's own action. It cannot synthesise key presses or pointer events, take
-screenshots, read the clipboard, read files or run commands. This works the same under
-Wayland and X11.
+screenshots, read the clipboard, read files or run commands. Nothing in it depends
+on Wayland or X11.
 
 ## Crates
 
@@ -70,7 +70,11 @@ available for unlabelled controls, `SetText`, `Launch` or `OpenUrl`.
 
 ## Known limits
 
-- Applications without accessibility support cannot be operated.
+- Applications without accessibility support cannot be operated. Qt 5 applications
+  that start after the accessibility bus do not join it under Wayland (seen with
+  5.15.13 on KWin 5.27); Qt 6.4 ones do.
+- If Deskhand is killed, a `claude` process it started may finish its one request.
+  It has no tools and its answer goes nowhere.
 - Submitting with Enter is not possible; the control must be pressed.
 - Sandboxed (Flatpak/Snap) applications are not supported yet: their bus connection
   belongs to a proxy, so the executable cannot be verified.

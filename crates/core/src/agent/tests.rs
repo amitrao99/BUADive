@@ -17,6 +17,9 @@ struct FakeDesktop {
     /// Results of the coming operations; success when empty.
     errors: VecDeque<Option<DesktopError>>,
     broken: bool,
+    /// Nothing is on screen for this many looks.
+    empty_looks: usize,
+    looks: usize,
     /// Raised when an operation runs.
     raise_on_call: Option<Flag>,
 }
@@ -38,6 +41,10 @@ impl Desktop for FakeDesktop {
     fn snapshot(&mut self) -> Result<Snapshot, DesktopError> {
         if self.broken {
             return Err(DesktopError::Unavailable("no bus\x1b[2J".into()));
+        }
+        self.looks += 1;
+        if self.looks <= self.empty_looks {
+            return Ok(Snapshot::default());
         }
         Ok(self.snapshot.clone())
     }
@@ -947,4 +954,25 @@ fn random_plans_never_bypass_the_policy() {
             assert!(!call.starts_with("launch sh"), "{call}");
         }
     }
+}
+
+#[test]
+fn applications_that_appear_late_are_waited_for_before_the_first_plan() {
+    let mut world = World::new(vec![plan(vec![done()])]);
+    world.desktop.empty_looks = 3;
+    assert!(matches!(world.run(), Finish::Done(_)));
+    assert_eq!(world.desktop.looks, 4);
+    assert!(!world.planner.requests[0].snapshot.elements.is_empty());
+
+    // An empty screen is not waited for forever.
+    let mut world = World::new(vec![plan(vec![done()])]);
+    world.desktop.empty_looks = usize::MAX;
+    assert!(matches!(world.run(), Finish::Done(_)));
+    assert_eq!(world.desktop.looks, FIRST_LOOKS);
+
+    let mut world = World::new(vec![plan(vec![done()])]);
+    world.desktop.empty_looks = usize::MAX;
+    world.stop_after_sleeps = Some(1);
+    assert_eq!(world.run(), Finish::Stopped);
+    assert!(world.planner.requests.is_empty());
 }
