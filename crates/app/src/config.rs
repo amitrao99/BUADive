@@ -219,7 +219,7 @@ fn parse(text: &str, path: PathBuf) -> Result<Config, ConfigError> {
 
     let mut apps: Vec<AllowedApp> = Vec::with_capacity(raw.apps.len());
     for app in raw.apps {
-        let app = allowed_app(app).map_err(&invalid)?;
+        let app = allowed_app(app).map_err(invalid)?;
         if let Some(other) = apps.iter().find(|a| a.exe == app.exe) {
             return Err(invalid(format!(
                 "apps {:?} and {:?} are the same program; keep one",
