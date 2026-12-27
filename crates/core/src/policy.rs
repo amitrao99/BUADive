@@ -57,6 +57,13 @@ impl Policy {
             if apps.iter().take(position).any(|a| a.name == app.name) {
                 return Err(format!("application \"{}\" is listed twice", app.name));
             }
+            // Otherwise it would be unclear whose permissions apply.
+            if apps.iter().take(position).any(|a| a.exe == app.exe) {
+                return Err(format!(
+                    "application \"{}\" is a program that is already listed",
+                    app.name
+                ));
+            }
             check_program(app).map_err(|why| format!("application \"{}\": {why}", app.name))?;
         }
         Ok(Policy { apps })

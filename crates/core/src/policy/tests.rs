@@ -104,6 +104,10 @@ fn configuration_is_validated() {
         );
     }
     assert!(Policy::new(vec![ok.clone(), ok.clone()]).is_err());
+    let same_name = app("calc", "/usr/bin/other");
+    assert!(Policy::new(vec![ok.clone(), same_name]).is_err());
+    let same_program = app("other", "/usr/bin/kcalc");
+    assert!(Policy::new(vec![ok.clone(), same_program]).is_err());
     for exe in [
         "kcalc",
         "usr/bin/kcalc",

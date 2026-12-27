@@ -231,11 +231,16 @@ pub enum Approval {
 }
 
 /// Talks to the human. Implementations must fail closed: any error means `Stop`.
+/// Every string passed in is already `display_safe`; escaping it again would
+/// double its backslashes and misstate it.
 pub trait User {
     fn approve(&mut self, request: &ApprovalRequest) -> Approval;
     /// `None` when the user declines to answer.
     fn ask(&mut self, question: &str) -> Option<String>;
+    /// Deskhand's own words about what is happening.
     fn show(&mut self, message: &str);
+    /// The model's words. Must look different from anything Deskhand says.
+    fn show_model_note(&mut self, note: &str);
     /// True once the user has asked to stop (for example with Ctrl+C).
     fn stop_requested(&self) -> bool;
 }

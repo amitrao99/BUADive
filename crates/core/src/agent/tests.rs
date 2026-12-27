@@ -109,6 +109,10 @@ impl User for FakeUser {
         self.shown.push(message.to_owned());
     }
 
+    fn show_model_note(&mut self, note: &str) {
+        self.shown.push(format!("note: {note}"));
+    }
+
     fn stop_requested(&self) -> bool {
         self.stop.get()
     }

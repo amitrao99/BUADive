@@ -273,7 +273,7 @@ impl Task<'_> {
     fn run_batch(&mut self, snapshot: &Snapshot, plan: &Plan) -> Result<Batch, End> {
         if !plan.note.is_empty() {
             let note = display_safe(&truncate_chars(&plan.note, NOTE_CHARS));
-            self.user.show(&format!("Model's note: {note}"));
+            self.user.show_model_note(&note);
         }
         let mut batch = Batch::default();
         for (position, action) in plan.actions.iter().enumerate() {

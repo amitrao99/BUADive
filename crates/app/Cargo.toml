@@ -5,6 +5,11 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[features]
+# Lets the binary run as root, for tests in throwaway containers only. Off by
+# default; there is deliberately no flag or environment variable that does this.
+allow-root-for-tests = []
+
 [lints]
 workspace = true
 
@@ -16,3 +21,5 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 toml = "0.9"
+rustix = { version = "1", default-features = false, features = ["std", "event", "fs", "process", "termios"] }
+signal-hook = { version = "0.3", default-features = false }
